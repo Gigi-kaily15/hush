@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>HuSh</title>
+  <script src="https:cdn.//jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
+    body { background: #0d0d14; color: #fff; height: 100dvh; overflow: hidden; }
+    .top { position: fixed; top: 0; left: 0; right: 0; z-index: 6; padding: 10px 12px; background: rgba(13,13,20,.88); backdrop-filter: blur(8px); }
+    .stories { display: flex; gap: 10px; overflow-x: auto; }
+    .st { min-width: 58px; text-align: center; font-size: 11px; }
+    .ring { width: 46px; height: 46px; border-radius: 50%; margin: 0 auto 4px; border: 2px solid #ff6b9d; display: flex; align-items: center; justify-content: center; background: #1f1429; font-weight: 700; overflow: hidden; }
+    .ring img { width: 100%; height: 100%; object-fit: cover; }
+    .view { display: none; height: 100dvh; padding: 94px 14px 72px; overflow-y: auto; }
+    .view.on { display: block; }
+    #feedView { padding: 0; overflow: hidden; touch-action: none; }
+    #feedTrack { transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+    .clip { position: relative; height: 100dvh; width: 100vw; background: #0d0d14; display: flex; align-items: center; justify-content: center; }
+    .clip video, .clip img { width: 100%; height: 100%; object-fit: cover; }
+    .meta { position: absolute; left: 14px; bottom: 76px; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; height: 60px; background: #12121c; border-top: 1px solid #28283a; display: flex; justify-content: space-around; align-items: center; z-index: 6; }
+    .nav button, .btn { background: #26263a; color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+    .btn.acc { background: #ff6b9d; color: #111; font-weight: 700; }
+    .box { background: #171724; border: 1px solid #2a2a3f; border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    input, select { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid #33334d; background: #11111b; color: #fff; margin-bottom: 8px; }
+    .tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: #2d2d45; }
+    #modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.94); z-index: 12; align-items: center; justify-content: center; flex-direction: column; gap: 12px; padding: 20px; text-align: center; }
+    #modal img, #modal video { max-width: 100%; max-height: 70dvh; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div class="top"><div class="stories" id="stBar"></div></div>
+
+  <div id="feedView" class="view on"><div id="feedTrack"></div></div>
+
+  <div id="searchView" class="view">
+    <input id="q" placeholder="Cerca nome o @username..." oninput="searchUsers()" />
+    <div id="res"></div>
+  </div>
+
+  <div id="albumView" class="view">
+    <div class="box">
+      <input id="alTitle" placeholder="Nome album condiviso (es. Estate)" />
+      <input id="alUser" placeholder="@username amico da invitare (facoltativo)" />
+      <button class="btn acc" onclick="createAlbum()">Crea album</button>
+    </div>
+    <div id="alList"></div>
+  </div>
+
+  <div id="profView" class="view">
+    <div id="authBox" class="box">
+      <input id="email" type="email" placeholder="Email" />
+      <input id="pass" type="password" placeholder="Password (min. 6 caratteri)" />
+      <input id="uname" placeholder="Username (solo per iscriversi, es. hush_creator)" />
+      <button class="btn acc" onclick="signUp()">Registrati</button>
+      <button class="btn" onclick="signIn()">Accedi</button>
+    </div>
+    <div id="meBox" class="box" style="display:none">
+      <h3 id="meName"></h3>
+      <p style="margin:6px 0">Profilo: <span class="tag" id="privTag">Pubblico</span></p>
+      <button class="btn" onclick="togglePrivacy()">Cambia Pubblico / Privato</button>
+      <button class="btn" onclick="sb.auth.signOut()">Esci</button>
+    </div>
+    <div id="uploadBox" class="box" style="display:none">
+      <input id="fileIn" type="file" accept="video/*,image/*" />
+      <input id="capIn" placeholder="Scrivi una descrizione..." />
+      <select id="kindIn">
+        <option value="feed">Pubblica nel Feed</option>
+        <option value="story">Pubblica come Storia (24h)</option>
+        <option value="draft">Salva nelle Bozze private</option>
+      </select>
+      <button class="btn acc" onclick="uploadMedia()">Carica</button>
+    </div>
+    <div id="draftList"></div>
+  </div>
+
+  <div class="nav">
+    <button onclick="tab('feedView')">Feed</button>
+    <button onclick="tab('searchView')">Cerca</button>
+    <button onclick="tab('albumView')">Album</button>
+    <button onclick="tab('profView')">Profilo</button>
+  </div>
+
+  <div id="modal" onclick="this.style.display='none'"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://uyjyymqxxysfesiuzgce.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_u3lWrIAKlj14h6m4fT90jw_2YzGJve';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let me = null, myProf = null, feedItems = [], idx = 0, startY = 0;
+    const feedView = document.getElementById('feedView');
+    const feedTrack = document.getElementById('feedTrack');
+
+    feedView.ontouchstart = e => startY = e.touches[0].clientY;
+    feedView.ontouchend = e => {
+      const d = startY - e.changedTouches[0].clientY;
+      if (d > 35 && idx < feedItems.length - 1) idx++;
+      if (d < -35 && idx > 0) idx--;
+      feedTrack.style.transform = `translateY(-${idx * 100}dvh)`;
+    };
+
+    function tab(id) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('on'));
+      document.getElementById(id).classList.add('on');
+    }
+
+    async function signUp() {
+      const u = uname.value.trim().toLowerCase().replace(/^@/, '') || 'utente_' + Date.now().toString().slice(-4);
+      const { data, error } = await sb.auth.signUp({ email: email.value.trim(), password: pass.value });
+      if (error) return alert(error.message);
+      if (data.user) {
+        await sb.from('profiles').insert({ id: data.user.id, username: u, display_name: u });
+      }
+      loadSession();
+    }
+
+    async function signIn() {
+      const { error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
+      if (error) return alert(error.message);
+      loadSession();
+    }
+
+    async function togglePrivacy() {
+      if (!myProf) return;
+      const next = !myProf.is_private;
+      await sb.from('profiles').update({ is_private: next }).eq('id', me.id);
+      myProf.is_private = next;
+      privTag.textContent = next ? 'Privato' : 'Pubblico';
+    }
+
+    async function uploadMedia() {
+      if (!me || !fileIn.files[0]) return alert('Accedi e scegli una foto o un video');
+      const file = fileIn.files[0];
+      const path = `${me.id}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { error: upErr } = await sb.storage.from('media').upload(path, file);
+      if (upErr) return alert(upErr.message);
+      const { data: pub } = sb.storage.from('media').getPublicUrl(path);
+      const mode = kindIn.value;
+      const mediaType = file.type.startsWith('video') ? 'video' : 'image';
+      await sb.from('posts').insert({
+        author_id: me.id,
+        media_url: pub.publicUrl,
+        media_type: mediaType,
+        caption: capIn.value.trim(),
+        is_draft: mode === 'draft',
+        is_story: mode === 'story',
+        expires_at: mode === 'story' ? new Date(Date.now() + 86400000).toISOString() : null
+      });
+      capIn.value = '';
+      fileIn.value = '';
+      refreshAll();
+    }
+
+    async function loadFeed() {
+      const { data } = await sb.from('posts')
+        .select('*, profiles(username)')
+        .eq('is_draft', false).eq('is_story', false)
+        .order('created_at', { ascending: false });
+      feedItems = data || [];
+      idx = 0;
+      feedTrack.style.transform = 'translateY(0)';
+      feedTrack.innerHTML = feedItems.length
+        ? feedItems.map(p => `<div class="clip">${
+            p.media_type === 'video'
+              ? `<video src="${p.media_url}" playsinline muted loop autoplay></video>`
+              : `<img src="${p.media_url}" />`
+          }<div class="meta"><b>@${p.profiles?.username || 'HuSh'}</b><p>${p.caption || ''}</p></div></div>`).join('')
+        : `<div class="clip"><div><h1>HuSh</h1><p>Vai su Profilo e carica il primo video o foto</p></div></div>`;
+    }
+
+    async function loadStories() {
+      const now = new Date().toISOString();
+      const { data } = await sb.from('posts')
+        .select('*, profiles(username)')
+        .eq('is_story', true).gt('expires_at', now)
+        .order('created_at', { ascending: false });
+      const list = data || [];
+      stBar.innerHTML = `<div class="st" onclick="tab('profView');kindIn.value='story'"><div class="ring">+</div>Storia</div>` +
+        list.map(s => `<div class="st" onclick="showStory('${s.media_url}','${s.media_type}','${s.profiles?.username || 'HuSh'}')"><div class="ring">${(s.profiles?.username || 'H')[0].toUpperCase()}</div>@${s.profiles?.username || 'HuSh'}</div>`).join('');
+    }
+
+    function showStory(url, type, user) {
+      modal.innerHTML = `<h3>@${user}</h3>` + (type === 'video' ? `<video src="${url}" controls autoplay playsinline></video>` : `<img src="${url}" />`);
+      modal.style.display = 'flex';
+    }
+
+    async function searchUsers() {
+      const term = q.value.trim().toLowerCase().replace(/^@/, '');
+      const { data } = await sb.from('profiles').select('*').ilike('username', `%${term}%`).limit(20);
+      res.innerHTML = (data || []).map(u => `<div class="box"><b>@${u.username}</b> <span class="tag">${u.is_private ? 'Privato' : 'Pubblico'}</span></div>`).join('');
+    }
+
+    async function createAlbum() {
+      if (!me || !alTitle.value.trim()) return;
+      const { data: al } = await sb.from('albums').insert({ owner_id: me.id, title: alTitle.value.trim() }).select().single();
+      const friend = alUser.value.trim().toLowerCase().replace(/^@/, '');
+      if (al && friend) {
+        const { data: fp } = await sb.from('profiles').select('id').eq('username', friend).maybeSingle();
+        if (fp) await sb.from('album_members').insert({ album_id: al.id, user_id: fp.id });
+      }
+      alTitle.value = '';
+      alUser.value = '';
+      loadAlbums();
+    }
+
+    async function loadAlbums() {
+      const { data } = await sb.from('albums').select('*').order('created_at', { ascending: false });
+      alList.innerHTML = (data || []).map(a => `<div class="box"><b>${a.title}</b> <span class="tag">Album condiviso</span></div>`).join('');
+    }
+
+    async function loadDrafts() {
+      if (!me) return draftList.innerHTML = '';
+      const { data } = await sb.from('posts').select('*').eq('author_id', me.id).eq('is_draft', true).order('created_at', { ascending: false });
+      draftList.innerHTML = (data || []).map(d => `<div class="box"><span class="tag">Bozza</span> ${d.caption || 'Senza testo'}</div>`).join('');
+    }
+
+    async function loadSession() {
+      const { data: { user } } = await sb.auth.getUser();
+      me = user;
+      authBox.style.display = me ? 'none' : 'block';
+      meBox.style.display = me ? 'block' : 'none';
+      uploadBox.style.display = me ? 'block' : 'none';
+      if (me) {
+        const { data: p } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
+        myProf = p;
+        meName.textContent = '@' + (p?.username || 'utente');
+        privTag.textContent = p?.is_private ? 'Privato' : 'Pubblico';
+      }
+      refreshAll();
+    }
+
+    function refreshAll() { loadFeed(); loadStories(); searchUsers(); loadAlbums(); loadDrafts(); }
+    sb.auth.onAuthStateChange(() => loadSession());
+    loadSession();
+  </script>
+</body>
+</html>
