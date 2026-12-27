@@ -88,6 +88,8 @@
   <div id="modal" onclick="this.style.display='none'"></div>
 
   <script>
+        window.onerror = (m, s, l) => alert('Errore riga ' + l + ': ' + m);
+
     const SUPABASE_URL = 'https://uyjyymqxxysfesiuzgce.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_u3lWrIAKlj14h6m4fT90jw_2YzGJve';
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
