@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>HuSh</title>
-    <script src="https://cdn.jsdelivr.net/nmp/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    
 
 
   <style>
@@ -95,7 +95,11 @@
 
     const SUPABASE_URL = 'https://uyjyymqxxysfesiuzgce.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_u3lWrIAKlj14h6m4fT90jw_2YzGJve';
-        var sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+           var sb = null;
+    import('https://esm.sh')
+      .then(m => { sb = m.createClient(SUPABASE_URL, SUPABASE_KEY); if (typeof loadSession === 'function') loadSession(); })
+      .catch(e => alert('Errore import Supabase: ' + e.message));
+
 
 
     let me = null, myProf = null, feedItems = [], idx = 0, startY = 0;
