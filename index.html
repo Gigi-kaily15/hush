@@ -89,7 +89,7 @@
   <div id="modal" onclick="this.style.display='none'"></div>
 
   <script>
-        window.onerror = (m, s, l) => alert('Errore riga ' + l + ': ' + m);
+        
         window.addEventListener('unhandledrejection', e => alert('Supabase: ' + (e.reason?.message || e.reason)));
 
 
