@@ -95,7 +95,8 @@
 
     const SUPABASE_URL = 'https://uyjyymqxxysfesiuzgce.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_u3lWrIAKlj14h6m4fT90jw_2YzGJve';
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        var sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
 
     let me = null, myProf = null, feedItems = [], idx = 0, startY = 0;
     const feedView = document.getElementById('feedView');
