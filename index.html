@@ -90,6 +90,8 @@
 
   <script>
         window.onerror = (m, s, l) => alert('Errore riga ' + l + ': ' + m);
+        window.addEventListener('unhandledrejection', e => alert('Supabase: ' + (e.reason?.message || e.reason)));
+
 
     const SUPABASE_URL = 'https://uyjyymqxxysfesiuzgce.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_u3lWrIAKlj14h6m4fT90jw_2YzGJve';
